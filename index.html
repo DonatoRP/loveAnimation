@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Animación de Corazón con Partículas</title>
+    <title>Animación de Corazón Interactivo</title>
     <style>
         body {
             margin: 0;
@@ -15,9 +15,14 @@
             height: 100vh;
             overflow: hidden;
             font-family: 'Arial', sans-serif;
+            cursor: pointer; /* Cursor invitador */
         }
         canvas {
             border: 1px solid #fff; /* Opcional: quítalo si no quieres bordes */
+            transition: opacity 0.3s; /* Suave al interactuar */
+        }
+        canvas:hover {
+            cursor: grab; /* Cambia cursor al hover */
         }
     </style>
 </head>
@@ -29,29 +34,27 @@
         const ctx = canvas.getContext('2d');
 
         // Configuración
-        const numParticulas = 500; // Más partículas para densidad
-        const velocidad = 0.01; // Velocidad más lenta para llegada suave
-        const tamanoParticula = 1.2; // Un poco más pequeño para densidad
-        let anguloRotacion = 0; // Para la rotación en loop
+        const numParticulas = 800; // Más partículas para mayor densidad
+        const velocidad = 0.01;
+        const tamanoParticula = 1.0; // Un poco más pequeño para no saturar con más partículas
+        let anguloRotacion = 0;
+        let esInteractivo = false; // Estado: false = vibrando, true = corazón formado
+        let tiempo = 0; // Para animaciones
 
-        // Función para generar puntos en la forma de corazón (más denso)
+        // Generar puntos del corazón (originales)
         function generarPuntosCorazon(numPoints) {
             const puntos = [];
-            const escala = 11; // Tamaño ajustado
+            const escala = 11;
             const offsetX = canvas.width / 2;
-            const offsetY = canvas.height / 2 + 40; // Centrado
+            const offsetY = canvas.height / 2 + 40;
 
             for (let i = 0; i < numPoints; i++) {
                 const t = (i / numPoints) * 2 * Math.PI;
                 let x = escala * (16 * Math.sin(t) ** 3);
                 let y = escala * -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-
-                // Variación interior reducida para más densidad (0 a 0.5 en lugar de 0.8)
                 const variacionInterior = Math.random() * 0.5;
-                x *= (0.5 + variacionInterior); // Más cerca del borde
+                x *= (0.5 + variacionInterior);
                 y *= (0.5 + variacionInterior);
-
-                // Guardar puntos originales para rotación
                 puntos.push({ x: x + offsetX, y: y + offsetY });
             }
             return puntos;
@@ -62,21 +65,36 @@
         // Clase para partículas
         class Particula {
             constructor(index) {
+                this.targetIndex = index;
                 this.x = Math.random() * canvas.width;
                 this.y = Math.random() * canvas.height;
-                this.targetIndex = index;
+                this.vx = 0; // Velocidad para vibración
+                this.vy = 0;
+                this.faseVibracion = Math.random() * Math.PI * 2; // Fase aleatoria para vibrar diferente
+                this.amplitudVibracion = (Math.random() - 0.5) * 10; // Dirección aleatoria
             }
 
             actualizar() {
-                // Obtener target rotado
-                const target = this.getTargetRotado();
-                this.x += (target.x - this.x) * velocidad;
-                this.y += (target.y - this.y) * velocidad;
+                tiempo += 0.02;
 
-                // Jitter sutil una vez cerca
-                if (Math.abs(this.x - target.x) < 3 && Math.abs(this.y - target.y) < 3) {
-                    this.x += (Math.random() - 0.5) * 0.3;
-                    this.y += (Math.random() - 0.5) * 0.3;
+                if (esInteractivo) {
+                    // Modo corazón: mover a target rotado
+                    const target = this.getTargetRotado();
+                    this.x += (target.x - this.x) * velocidad;
+                    this.y += (target.y - this.y) * velocidad;
+
+                    // Jitter sutil
+                    if (Math.abs(this.x - target.x) < 3 && Math.abs(this.y - target.y) < 3) {
+                        this.x += (Math.random() - 0.5) * 0.3;
+                        this.y += (Math.random() - 0.5) * 0.3;
+                    }
+                } else {
+                    // Modo vibración: movimiento sinusoidal aleatorio
+                    this.x += Math.sin(tiempo + this.faseVibracion) * 0.5 + (Math.random() - 0.5) * 0.2;
+                    this.y += Math.cos(tiempo + this.faseVibracion * 1.3) * 0.5 + (Math.random() - 0.5) * 0.2;
+                    // Mantener en bounds
+                    this.x = Math.max(0, Math.min(canvas.width, this.x));
+                    this.y = Math.max(0, Math.min(canvas.height, this.y));
                 }
             }
 
@@ -84,25 +102,23 @@
                 const original = puntosCorazonOriginales[this.targetIndex];
                 const centroX = canvas.width / 2;
                 const centroY = canvas.height / 2;
-
-                // Rotar punto alrededor del centro
                 const dx = original.x - centroX;
                 const dy = original.y - centroY;
                 const nuevoX = dx * Math.cos(anguloRotacion) - dy * Math.sin(anguloRotacion) + centroX;
                 const nuevoY = dx * Math.sin(anguloRotacion) + dy * Math.cos(anguloRotacion) + centroY;
-
                 return { x: nuevoX, y: nuevoY };
             }
 
             dibujar() {
-                const target = this.getTargetRotado();
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, tamanoParticula, 0, 2 * Math.PI);
-                ctx.fillStyle = '#ff69b4';
+                ctx.fillStyle = esInteractivo ? '#ff69b4' : '#888'; // Rosa en corazón, gris en vibración
                 ctx.fill();
-                ctx.strokeStyle = '#ff1493';
-                ctx.lineWidth = 0.3;
-                ctx.stroke();
+                if (esInteractivo) {
+                    ctx.strokeStyle = '#ff1493';
+                    ctx.lineWidth = 0.3;
+                    ctx.stroke();
+                }
             }
         }
 
@@ -112,18 +128,19 @@
             particulas.push(new Particula(i % puntosCorazonOriginales.length));
         }
 
-        // Función para dibujar texto pulsante
+        // Función para texto pulsante (solo en modo interactivo, pulso más lento)
         function dibujarTexto() {
+            if (!esInteractivo) return;
+
             const centroX = canvas.width / 2;
-            const centroY = canvas.height / 2 + 20; // Un poco abajo del centro
-            const tiempo = Date.now() * 0.001; // Para pulso
-            const escalaPulso = 1 + 0.1 * Math.sin(tiempo * 2); // Pulso sutil
+            const centroY = canvas.height / 2 + 20;
+            const escalaPulso = 1 + 0.1 * Math.sin(tiempo * 0.2); // Pulso más lento (menos vibración)
 
             ctx.save();
             ctx.translate(centroX, centroY);
             ctx.scale(escalaPulso, escalaPulso);
             ctx.fillStyle = '#ff69b4';
-            ctx.font = 'bold 32px Arial'; // Fuente elegante
+            ctx.font = 'bold 32px Arial';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText('I love you', 0, 0);
@@ -134,20 +151,30 @@
         function animar() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Actualizar rotación (loop suave)
-            anguloRotacion += 0.005; // Velocidad de rotación (ajusta para más/menos rápido)
-            if (anguloRotacion > 2 * Math.PI) anguloRotacion = 0;
+            if (esInteractivo) {
+                anguloRotacion += 0.005; // Rotación solo en modo corazón
+                if (anguloRotacion > 2 * Math.PI) anguloRotacion = 0;
+            }
 
             particulas.forEach(particula => {
                 particula.actualizar();
                 particula.dibujar();
             });
 
-            // Dibujar texto encima
             dibujarTexto();
 
             requestAnimationFrame(animar);
         }
+
+        // Eventos de mouse
+        canvas.addEventListener('mouseenter', () => {
+            esInteractivo = true;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            esInteractivo = false;
+            anguloRotacion = 0; // Reset rotación al salir
+        });
 
         // Iniciar
         animar();
