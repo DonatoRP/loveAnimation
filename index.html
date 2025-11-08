@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animación de Corazón con Partículas</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+        }
+        canvas {
+            border: 1px solid #fff; /* Opcional: quítalo si no quieres bordes */
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" width="800" height="600"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Configuración
+        const numParticulas = 500; // Más partículas para densidad
+        const velocidad = 0.01; // Velocidad más lenta para llegada suave
+        const tamanoParticula = 1.2; // Un poco más pequeño para densidad
+        let anguloRotacion = 0; // Para la rotación en loop
+
+        // Función para generar puntos en la forma de corazón (más denso)
+        function generarPuntosCorazon(numPoints) {
+            const puntos = [];
+            const escala = 11; // Tamaño ajustado
+            const offsetX = canvas.width / 2;
+            const offsetY = canvas.height / 2 + 40; // Centrado
+
+            for (let i = 0; i < numPoints; i++) {
+                const t = (i / numPoints) * 2 * Math.PI;
+                let x = escala * (16 * Math.sin(t) ** 3);
+                let y = escala * -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+
+                // Variación interior reducida para más densidad (0 a 0.5 en lugar de 0.8)
+                const variacionInterior = Math.random() * 0.5;
+                x *= (0.5 + variacionInterior); // Más cerca del borde
+                y *= (0.5 + variacionInterior);
+
+                // Guardar puntos originales para rotación
+                puntos.push({ x: x + offsetX, y: y + offsetY });
+            }
+            return puntos;
+        }
+
+        const puntosCorazonOriginales = generarPuntosCorazon(numParticulas);
+
+        // Clase para partículas
+        class Particula {
+            constructor(index) {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.targetIndex = index;
+            }
+
+            actualizar() {
+                // Obtener target rotado
+                const target = this.getTargetRotado();
+                this.x += (target.x - this.x) * velocidad;
+                this.y += (target.y - this.y) * velocidad;
+
+                // Jitter sutil una vez cerca
+                if (Math.abs(this.x - target.x) < 3 && Math.abs(this.y - target.y) < 3) {
+                    this.x += (Math.random() - 0.5) * 0.3;
+                    this.y += (Math.random() - 0.5) * 0.3;
+                }
+            }
+
+            getTargetRotado() {
+                const original = puntosCorazonOriginales[this.targetIndex];
+                const centroX = canvas.width / 2;
+                const centroY = canvas.height / 2;
+
+                // Rotar punto alrededor del centro
+                const dx = original.x - centroX;
+                const dy = original.y - centroY;
+                const nuevoX = dx * Math.cos(anguloRotacion) - dy * Math.sin(anguloRotacion) + centroX;
+                const nuevoY = dx * Math.sin(anguloRotacion) + dy * Math.cos(anguloRotacion) + centroY;
+
+                return { x: nuevoX, y: nuevoY };
+            }
+
+            dibujar() {
+                const target = this.getTargetRotado();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, tamanoParticula, 0, 2 * Math.PI);
+                ctx.fillStyle = '#ff69b4';
+                ctx.fill();
+                ctx.strokeStyle = '#ff1493';
+                ctx.lineWidth = 0.3;
+                ctx.stroke();
+            }
+        }
+
+        // Crear partículas
+        const particulas = [];
+        for (let i = 0; i < numParticulas; i++) {
+            particulas.push(new Particula(i % puntosCorazonOriginales.length));
+        }
+
+        // Función para dibujar texto pulsante
+        function dibujarTexto() {
+            const centroX = canvas.width / 2;
+            const centroY = canvas.height / 2 + 20; // Un poco abajo del centro
+            const tiempo = Date.now() * 0.001; // Para pulso
+            const escalaPulso = 1 + 0.1 * Math.sin(tiempo * 2); // Pulso sutil
+
+            ctx.save();
+            ctx.translate(centroX, centroY);
+            ctx.scale(escalaPulso, escalaPulso);
+            ctx.fillStyle = '#ff69b4';
+            ctx.font = 'bold 32px Arial'; // Fuente elegante
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('I love you', 0, 0);
+            ctx.restore();
+        }
+
+        // Función de animación
+        function animar() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Actualizar rotación (loop suave)
+            anguloRotacion += 0.005; // Velocidad de rotación (ajusta para más/menos rápido)
+            if (anguloRotacion > 2 * Math.PI) anguloRotacion = 0;
+
+            particulas.forEach(particula => {
+                particula.actualizar();
+                particula.dibujar();
+            });
+
+            // Dibujar texto encima
+            dibujarTexto();
+
+            requestAnimationFrame(animar);
+        }
+
+        // Iniciar
+        animar();
+    </script>
+</body>
+</html>
